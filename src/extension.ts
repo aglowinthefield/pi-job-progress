@@ -76,11 +76,12 @@ const alive = (pid?: number) => {
 };
 const STALE_MS = 5 * 60_000; // no pid: log untouched this long means the job ended
 const REMOVE_AFTER_MS = 10 * 60_000; // finished jobs disappear once the log has been quiet this long
+// A missing log counts as quiet since the job started, so a deleted log still expires.
+const quietFor = (job: Job) => Date.now() - (existsSync(job.logFile) ? statSync(job.logFile).mtimeMs : job.startedAt);
 function isFinished(job: Job): boolean {
   if (job.pid) return alive(job.pid) === false;
-  return existsSync(job.logFile) && Date.now() - statSync(job.logFile).mtimeMs > STALE_MS;
+  return quietFor(job) > STALE_MS;
 }
-const quietFor = (job: Job) => (existsSync(job.logFile) ? Date.now() - statSync(job.logFile).mtimeMs : 0);
 const fmtDur = (s: number) =>
   !isFinite(s) ? "?" : s < 90 ? `${Math.round(s)}s` : s < 5400 ? `${Math.round(s / 60)}m` : `${(s / 3600).toFixed(1)}h`;
 
